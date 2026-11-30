@@ -2,6 +2,7 @@
   max-width: 1080px;
   margin: 0 auto;
   padding: 48px 20px 72px;
+  background: var(--bg-page);
 }
 
 .report-heading {
@@ -82,12 +83,12 @@
 }
 
 .report-type-option:hover {
-  border-color: #b8c8bb;
+  border-color: var(--secondary);
 }
 
 .report-type-option.is-selected {
-  border-color: #8aa18e;
-  background: #f4f8f4;
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
 }
 
 .report-type-option input {
@@ -98,7 +99,7 @@
 }
 
 .report-type-option:focus-within {
-  outline: 3px solid rgba(113, 143, 120, 0.5);
+  outline: 3px solid rgba(13, 148, 136, 0.4);
   outline-offset: 2px;
 }
 
@@ -115,7 +116,7 @@
 }
 
 .report-type-option.is-selected .report-type-indicator {
-  border: 5px solid #506c56;
+  border: 5px solid var(--secondary);
 }
 
 .report-type-option strong,
@@ -189,8 +190,8 @@
 .report-field input:focus,
 .report-field select:focus,
 .report-field textarea:focus {
-  border-color: #91a697;
-  box-shadow: 0 0 0 3px rgba(113, 143, 120, 0.13);
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
 }
 
 .report-field textarea {
@@ -213,10 +214,10 @@
 
 .privacy-reminder {
   padding: 9px 11px;
-  border-left: 2px solid #a1b393;
+  border-left: 2px solid var(--secondary);
   border-radius: 0 5px 5px 0;
-  background: #f5f8f2;
-  color: #596d57;
+  background: var(--secondary-soft);
+  color: var(--secondary-hover);
 }
 
 .field-error {
@@ -335,10 +336,10 @@
 .report-confirmation {
   margin-top: 19px;
   padding: 14px 15px;
-  border: 1px solid #cfe1d1;
+  border: 1px solid var(--secondary-light);
   border-radius: 8px;
-  background: #f2f8f2;
-  color: #365943;
+  background: var(--secondary-soft);
+  color: var(--secondary-hover);
 }
 
 .report-confirmation strong {
@@ -347,7 +348,7 @@
 
 .report-confirmation p {
   margin: 6px 0 0;
-  color: #526e58;
+  color: var(--secondary-hover);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -368,7 +369,7 @@
 
 .report-side-note {
   padding: 20px;
-  background: #f8faf8;
+  background: var(--bg-card);
 }
 
 .report-side-icon {
@@ -376,9 +377,10 @@
   width: 29px;
   height: 29px;
   place-items: center;
-  border: 1px solid #d9e3da;
+  border: 1px solid var(--secondary-light);
   border-radius: 50%;
-  color: #617b66;
+  color: var(--secondary);
+  background: var(--secondary-soft);
   font-size: 15px;
   font-weight: 700;
 }
@@ -394,6 +396,227 @@
   color: #758083;
   font-size: 11px;
   line-height: 1.65;
+}
+
+/* ==========================================================================
+   Contact Information Section Styles
+   ========================================================================== */
+.report-contact-section {
+  margin-top: 24px;
+  padding: 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-page);
+}
+
+.contact-section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.contact-section-icon-badge {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary-light);
+  color: var(--secondary);
+}
+
+.contact-section-icon-badge svg {
+  width: 20px;
+  height: 20px;
+}
+
+.contact-section-title {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.contact-section-subtitle {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.contact-requirement-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.contact-requirement-alert .alert-bullet {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.contact-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 14px;
+}
+
+.contact-field-full {
+  grid-column: 1 / -1;
+}
+
+.field-inline-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--secondary);
+}
+
+.contact-privacy-card {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+
+.privacy-checkbox-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.privacy-checkbox-label input[type='checkbox'] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.privacy-checkbox-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  background: #ffffff;
+  transition: all 150ms ease;
+}
+
+.privacy-checkbox-label input[type='checkbox']:checked + .privacy-checkbox-custom {
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+
+.privacy-checkbox-label input[type='checkbox']:checked + .privacy-checkbox-custom::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin-bottom: 2px;
+}
+
+.privacy-checkbox-label:focus-within .privacy-checkbox-custom {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+.privacy-text-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.privacy-text-content strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.privacy-text-content small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.confirmation-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.confirmation-check-badge {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.confirmation-privacy-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--secondary-hover);
+  font-weight: 600;
+}
+
+.report-privacy-summary-card {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--secondary-light);
+  border-radius: 8px;
+  background: var(--secondary-soft);
+  color: var(--secondary-hover);
+}
+
+.report-privacy-summary-card strong {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.report-privacy-summary-card span {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--secondary-hover);
 }
 
 .report-demo-callout {
@@ -435,6 +658,10 @@
 @media (max-width: 680px) {
   .report-page {
     padding: 32px 4px 52px;
+  }
+
+  .contact-fields-grid {
+    grid-template-columns: 1fr;
   }
 
   .report-heading {

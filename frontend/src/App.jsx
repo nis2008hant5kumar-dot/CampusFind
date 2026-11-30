@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import campusImage from './assets/lpu-campus.png'
 import { apiBaseUrl } from './config/api.js'
+import { supabase, isSupabaseConfigured } from './lib/supabase.js'
 import BrowseItems from './pages/BrowseItems.jsx'
 import ReportItem from './pages/ReportItem.jsx'
 import StaffLogin from './pages/StaffLogin.jsx'
 import StaffDashboard from './pages/StaffDashboard.jsx'
+import RecentItemsCarousel from './components/RecentItemsCarousel.jsx'
+import GoogleIcon from './components/GoogleIcon.jsx'
 import './App.css'
 
 const categories = [
@@ -152,23 +155,44 @@ function Icon({ name, className = '' }) {
   }
 }
 
+function formatSupabaseUser(user) {
+  if (!user) return null
+  return {
+    id: user.id,
+    email: user.email,
+    name:
+      user.user_metadata?.full_name ||
+      user.user_metadata?.name ||
+      user.email?.split('@')[0] ||
+      'User',
+    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
+    role:
+      user.user_metadata?.role ||
+      (user.email?.toLowerCase().endsWith('@campusfind.edu') ? 'staff' : 'student'),
+  }
+}
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const [currentPath, setCurrentPath] = useState(window.location.pathname)
+  const [currentPath, setCurrentPath] = useState(
+    window.location.pathname + window.location.search,
+  )
   const [authStatus, setAuthStatus] = useState('checking')
   const [staffUser, setStaffUser] = useState(null)
   const [csrfToken, setCsrfToken] = useState('')
   const [authNotice, setAuthNotice] = useState('')
   const authCheckController = useRef(null)
-  const isBrowsePage = currentPath === '/browse'
-  const isReportPage = currentPath === '/report'
-  const isStaffPage = currentPath === '/staff'
-  const isStaffLoginPage = currentPath === '/staff/login'
+  const pathOnly = currentPath.split('?')[0]
+  const isBrowsePage = pathOnly === '/browse'
+  const isReportPage = pathOnly === '/report'
+  const isStaffPage = pathOnly === '/staff'
+  const isStaffLoginPage = pathOnly === '/staff/login'
   const isHomePage = !isBrowsePage && !isReportPage && !isStaffPage && !isStaffLoginPage
 
   function setPath(path, replace = false) {
-    if (window.location.pathname !== path) {
+    const fullCurrent = window.location.pathname + window.location.search
+    if (fullCurrent !== path) {
       if (replace) window.history.replaceState({}, '', path)
       else window.history.pushState({}, '', path)
       setCurrentPath(path)
@@ -177,11 +201,86 @@ function App() {
     setMenuOpen(false)
   }
 
+  const handleGoogleSignIn = async () => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin,
+          },
+        })
+        if (error) {
+          setNotice(`Google sign-in error: ${error.message}`)
+        }
+      } catch (err) {
+        setNotice(`Google sign-in failed: ${err.message}`)
+      }
+    } else {
+      alert('Supabase is not configured.')
+    }
+  }
+
   useEffect(() => {
+    let authSubscription = null
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) {
+          const u = formatSupabaseUser(session.user)
+          setStaffUser(u)
+          setAuthStatus('authenticated')
+        } else {
+          setAuthStatus('unauthenticated')
+        }
+      })
+
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user) {
+          const u = formatSupabaseUser(session.user)
+          setStaffUser(u)
+          setAuthStatus('authenticated')
+        } else {
+          setStaffUser(null)
+          setAuthStatus('unauthenticated')
+        }
+      })
+      authSubscription = data?.subscription
+      return () => authSubscription?.unsubscribe()
+    }
+
     const controller = new AbortController()
     authCheckController.current = controller
 
     const checkSession = async () => {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession()
+          if (session?.user) {
+            setStaffUser({
+              email: session.user.email,
+              name: session.user.user_metadata?.name || 'Staff Member',
+              role: 'staff',
+            })
+            setAuthStatus('authenticated')
+            if (window.location.pathname === '/staff/login') {
+              setPath('/staff', true)
+            }
+          } else {
+            setAuthStatus('unauthenticated')
+            if (window.location.pathname === '/staff') {
+              setAuthNotice('Please sign in with an authorized staff account.')
+              setPath('/staff/login', true)
+            }
+          }
+          return
+        } catch (sbErr) {
+          console.warn('Supabase auth session check error:', sbErr)
+          setAuthStatus('unauthenticated')
+          return
+        }
+      }
+
       try {
         const response = await fetch(`${apiBaseUrl}/api/auth/me`, {
           credentials: 'include',
@@ -236,16 +335,17 @@ function App() {
 
   useEffect(() => {
     const handlePopState = () => {
-      const path = window.location.pathname
-      if (path === '/staff' && authStatus !== 'authenticated') {
+      const fullPath = window.location.pathname + window.location.search
+      const pathOnly = window.location.pathname
+      if (pathOnly === '/staff' && authStatus !== 'authenticated') {
         window.history.replaceState({}, '', '/staff/login')
         setCurrentPath('/staff/login')
         setAuthNotice('Please sign in with an authorized staff account.')
-      } else if (path === '/staff/login' && authStatus === 'authenticated') {
+      } else if (pathOnly === '/staff/login' && authStatus === 'authenticated') {
         window.history.replaceState({}, '', '/staff')
         setCurrentPath('/staff')
       } else {
-        setCurrentPath(path)
+        setCurrentPath(fullPath)
       }
       setMenuOpen(false)
     }
@@ -255,8 +355,9 @@ function App() {
   }, [authStatus])
 
   const navigateTo = (event, path) => {
-    event.preventDefault()
-    if (path === '/staff' && authStatus !== 'authenticated') {
+    if (event?.preventDefault) event.preventDefault()
+    const pathOnly = path.split('?')[0]
+    if (pathOnly === '/staff' && authStatus !== 'authenticated') {
       setAuthNotice('')
       setPath('/staff/login')
     } else {
@@ -280,6 +381,21 @@ function App() {
 
   const handleLogout = useCallback(async (message = '') => {
     let logoutWarning = ''
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.auth.signOut()
+      } catch (err) {
+        console.warn('Supabase sign out error:', err)
+      }
+      setStaffUser(null)
+      setCsrfToken('')
+      setAuthStatus('unauthenticated')
+      setAuthNotice(message || 'You have signed out.')
+      setPath('/staff/login')
+      return
+    }
+
     try {
       const response = await fetch(`${apiBaseUrl}/api/auth/logout`, {
         method: 'POST',
@@ -352,14 +468,16 @@ function App() {
             >
               Browse Items
             </a>
-            <a
-              className={`nav-link staff-demo-link${isStaffPage || isStaffLoginPage ? ' is-current' : ''}`}
-              href="/staff"
-              aria-current={isStaffPage || isStaffLoginPage ? 'page' : undefined}
-              onClick={(event) => navigateTo(event, '/staff')}
-            >
-              Staff dashboard
-            </a>
+            {authStatus === 'authenticated' && staffUser?.role === 'staff' && (
+              <a
+                className={`nav-link staff-demo-link${isStaffPage || isStaffLoginPage ? ' is-current' : ''}`}
+                href="/staff"
+                aria-current={isStaffPage || isStaffLoginPage ? 'page' : undefined}
+                onClick={(event) => navigateTo(event, '/staff')}
+              >
+                Staff dashboard
+              </a>
+            )}
             <a
               className="nav-link"
               href={isHomePage ? '#how-it-works' : '/#how-it-works'}
@@ -367,24 +485,75 @@ function App() {
             >
               How It Works
             </a>
-            {authStatus === 'authenticated' ? (
-              <button
-                className="button button-quiet nav-sign-in"
-                type="button"
-                onClick={() => handleLogout()}
+            {authStatus === 'authenticated' && staffUser ? (
+              <div
+                className="nav-user-badge"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
               >
-                Sign out
-              </button>
+                {staffUser.avatar ? (
+                  <img
+                    src={staffUser.avatar}
+                    alt={staffUser.name}
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: '1px solid #d0d7de',
+                    }}
+                  />
+                ) : (
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: '#718f78',
+                      color: '#fff',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                    }}
+                  >
+                    {staffUser.name?.charAt(0).toUpperCase() || 'U'}
+                  </span>
+                )}
+                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--ink)' }}>
+                  {staffUser.name}
+                </span>
+                <button
+                  className="button button-quiet nav-sign-in"
+                  type="button"
+                  style={{ padding: '6px 10px', fontSize: '12px' }}
+                  onClick={() => handleLogout()}
+                >
+                  Sign out
+                </button>
+              </div>
             ) : (
               <button
-                className="button button-quiet nav-sign-in"
+                className="button button-google-nav"
                 type="button"
-                onClick={() => {
-                  setAuthNotice('')
-                  setPath('/staff/login')
+                onClick={handleGoogleSignIn}
+                title="Sign in with your Google account"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#fff',
+                  color: '#3c4043',
+                  border: '1px solid #dadce0',
+                  borderRadius: '8px',
+                  padding: '7px 13px',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                 }}
               >
-                Staff sign in
+                <GoogleIcon size={16} />
+                <span>Sign in with Google</span>
               </button>
             )}
             <a
@@ -416,9 +585,17 @@ function App() {
 
       <main>
         {isBrowsePage ? (
-          <BrowseItems />
+          <BrowseItems
+            currentUser={staffUser}
+            onNavigate={(targetPath) => navigateTo(null, targetPath)}
+            currentPath={currentPath}
+          />
         ) : isReportPage ? (
-          <ReportItem onCancel={(event) => navigateTo(event, '/browse')} />
+          <ReportItem
+            currentUser={staffUser}
+            onCancel={(event) => navigateTo(event, '/browse')}
+            onNavigate={(targetPath) => navigateTo(null, targetPath)}
+          />
         ) : isStaffPage ? (
           authStatus === 'authenticated' ? (
             <StaffDashboard
@@ -454,7 +631,7 @@ function App() {
               CampusFind helps our campus community reconnect with lost
               belongings through one simple, thoughtful place.
             </p>
-            <div className="hero-actions">
+            <div className="hero-actions" style={{ flexWrap: 'wrap', gap: '12px' }}>
               <a
                 className="button button-dark button-large"
                 href="/browse"
@@ -471,6 +648,27 @@ function App() {
                 <Icon name="report" />
                 Report Lost Item
               </a>
+              {!staffUser && (
+                <button
+                  className="button button-large"
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    background: '#fff',
+                    border: '1px solid #d0d7de',
+                    borderRadius: '8px',
+                    color: '#24292f',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
+                  }}
+                >
+                  <GoogleIcon size={20} />
+                  <span>Continue with Google</span>
+                </button>
+              )}
             </div>
             <div className="hero-footnote">
               <span className="footnote-mark" aria-hidden="true">✳</span>
@@ -518,25 +716,46 @@ function App() {
               <h2 id="categories-heading">What are you looking for?</h2>
             </div>
             <p className="section-intro">
-              Start with a category to explore. Live item listings are not
-              connected in this homepage demo.
+              Explore lost and found belongings reported across the campus by category.
             </p>
           </div>
           <div className="category-grid">
-            {categories.map((category) => (
-              <article className="category-card" key={category.name}>
-                <span className={`category-icon tone-${category.tone}`}>
-                  <Icon name={category.icon} />
-                </span>
-                <h3>{category.name}</h3>
-                <p>{category.description}</p>
-                <span className="category-arrow" aria-hidden="true">
-                  <Icon name="arrow" />
-                </span>
-              </article>
-            ))}
+            {categories.map((category) => {
+              const targetCategory = category.name === 'Other Belongings' ? 'Other' : category.name
+              return (
+                <button
+                  type="button"
+                  className="category-card"
+                  key={category.name}
+                  onClick={(event) =>
+                    navigateTo(
+                      event,
+                      `/browse?category=${encodeURIComponent(targetCategory)}`,
+                    )
+                  }
+                  style={{
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    font: 'inherit',
+                  }}
+                >
+                  <span className={`category-icon tone-${category.tone}`}>
+                    <Icon name={category.icon} />
+                  </span>
+                  <h3>{category.name}</h3>
+                  <p>{category.description}</p>
+                  <span className="category-arrow" aria-hidden="true">
+                    <Icon name="arrow" />
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </section>
+
+        <RecentItemsCarousel
+          onNavigate={(targetPath) => navigateTo(null, targetPath)}
+        />
 
         <section className="how-section section-block" id="how-it-works" aria-labelledby="how-heading">
           <div className="how-intro">
@@ -611,7 +830,18 @@ function App() {
         >
           Back to top ↑
         </a>
-        <p className="footer-copyright">© 2026 CampusFind · Homepage demo</p>
+        <div className="footer-links-row" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <p className="footer-copyright">© 2026 CampusFind · Campus Lost &amp; Found</p>
+          <span style={{ color: '#94a3b8' }}>•</span>
+          <a
+            href="/staff/login"
+            className="footer-staff-link"
+            onClick={(event) => navigateTo(event, '/staff/login')}
+            style={{ color: '#64748b', fontSize: '13px', textDecoration: 'none' }}
+          >
+            Staff Portal
+          </a>
+        </div>
       </footer>
     </div>
   )
